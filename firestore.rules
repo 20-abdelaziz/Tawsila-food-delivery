@@ -1,0 +1,100 @@
+rules_version = '2';
+
+// Tawsila - Firestore security rules
+// Collections: users, restaurants, items, vouchers, orders
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdminEmail() {
+      // Keep in sync with AppConfig.adminEmails in lib/app/config.dart
+      return signedIn() && request.auth.token.email in ['admin@tawsila.app'];
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // ---------- Users ----------
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email.lower()
+        && (request.resource.data.role == 'customer'
+            || (request.resource.data.role == 'admin' && isAdminEmail()));
+
+      // Users edit their own profile but can never change their role or email.
+      allow update: if signedIn() && (
+        (request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['firstName', 'lastName', 'phone', 'street', 'area', 'city', 'newsletter', 'favorites', 'photoUrl'])
+          && validPhoto())
+        || isAdmin()
+      );
+
+      // Profile picture: a Storage URL, or a small inline image (max ~300 KB).
+      function validPhoto() {
+        return !('photoUrl' in request.resource.data)
+          || (request.resource.data.photoUrl is string && request.resource.data.photoUrl.size() <= 400000);
+      }
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Catalog (public read, admin write) ----------
+    match /restaurants/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /items/{id} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && (request.resource == null
+            || (request.resource.data.price is number && request.resource.data.price >= 0));
+    }
+
+    match /vouchers/{code} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ---------- Orders ----------
+    match /orders/{orderId} {
+      function validNewOrder() {
+        let d = request.resource.data;
+        return d.userId == request.auth.uid
+          && d.status == 'placed'
+          && d.lines is list && d.lines.size() > 0 && d.lines.size() <= 50
+          && d.subtotal is number && d.subtotal > 0
+          && d.deliveryFee is number && d.deliveryFee >= 0
+          && d.serviceFee is number && d.serviceFee >= 0
+          && d.discount is number && d.discount >= 0 && d.discount <= d.subtotal
+          && d.total is number
+          && math.abs(d.total - (d.subtotal + d.deliveryFee + d.serviceFee - d.discount)) < 0.01
+          && d.mode in ['delivery', 'takeaway', 'dine_in']
+          && d.paymentMethod in ['cash', 'card']
+          && d.cardLast4 is string && d.cardLast4.size() <= 4;
+      }
+
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if signedIn() && validNewOrder();
+
+      // Customers may only cancel their own order while it is still 'placed'.
+      allow update: if isAdmin()
+        || (signedIn()
+            && resource.data.userId == request.auth.uid
+            && resource.data.status == 'placed'
+            && request.resource.data.status == 'cancelled'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
+
+      allow delete: if isAdmin();
+    }
+  }
+}
