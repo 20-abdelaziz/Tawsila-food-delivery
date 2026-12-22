@@ -253,7 +253,11 @@ class _ModeSelector extends StatelessWidget {
         for (final m in modes)
           ButtonSegment(
             value: m,
-            label: Text(ServiceMode.label(m)),
+            // FittedBox keeps long labels ("Takeaway") on one line on narrow phones.
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(ServiceMode.label(m), maxLines: 1, softWrap: false),
+            ),
             icon: Icon(m == ServiceMode.delivery
                 ? Icons.delivery_dining_rounded
                 : m == ServiceMode.takeaway

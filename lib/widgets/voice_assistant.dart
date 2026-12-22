@@ -705,7 +705,8 @@ class _VoiceAssistantSheetState extends State<VoiceAssistantSheet> with SingleTi
                     _say('ضفت ${i.name} للسلة.', 'Added ${i.name} to your cart.', arabic: _ar);
                   }
                 : null,
-            icon: const Icon(Icons.add_rounded),
+            // Explicit white: ListTile's icon colour would otherwise paint it orange-on-orange.
+            icon: const Icon(Icons.add_rounded, color: Colors.white),
           ),
         ]),
         onTap: () {
