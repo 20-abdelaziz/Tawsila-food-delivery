@@ -75,7 +75,7 @@ service cloud.firestore {
         return v.get('active', true) == true
           && (v.get('expiresAt', null) == null || request.time <= v.expiresAt)
           && d.subtotal >= v.get('minOrder', 0)
-          && d.discount <= d.subtotal * v.percent / 100 + 0.01
+          && d.discount <= d.subtotal * v.percent / 100.0 + 0.01 // 100.0: whole numbers would round down
           && (v.get('maxDiscount', 0) == 0 || d.discount <= v.maxDiscount + 0.01);
       }
 
