@@ -17,6 +17,13 @@ This food delivery app is built with Flutter and Firebase. It includes a smart m
 
 ---
 
+## Demo
+
+<p align="center">
+  <a href="docs/demo.mp4"><img src="docs/demo.webp" width="300" alt="Demo video"></a>
+  <br><sub>Sign in, order with a voucher and follow the order live. Recorded with demo data on the local Firebase emulators. <a href="docs/demo.mp4">Watch the full-quality video</a></sub>
+</p>
+
 ## Screenshots
 
 <table>
