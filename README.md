@@ -105,6 +105,14 @@ firebase deploy --only firestore:rules
 firebase deploy --only storage   # after Firebase Storage is enabled
 ```
 
+### Create the first admin
+
+Every account starts as a customer. To make one an admin:
+
+1. Sign up in the app.
+2. In the Firebase console (or the Emulator UI at http://localhost:4000), open Firestore and find the account under `users`.
+3. Change its `role` field from `customer` to `admin`.
+
 ### Run the tests
 
 ```bash
@@ -132,6 +140,6 @@ docs/         screenshots
 
 ## Notes
 
-- Before you make this repository public, restrict the Firebase API keys in Google Cloud Console to your app IDs and domains.
+- The Firebase keys in this repository identify the project and are not secrets. Access is controlled by the security rules. If you use your own project, also restrict its keys to your app IDs and domains.
 - Voice recognition on the web needs Chrome or Edge and microphone permission.
 - The screenshots use demo data on the local Firebase emulators.

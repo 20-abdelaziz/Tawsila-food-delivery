@@ -9,11 +9,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isAdminEmail() {
-      // Keep in sync with AppConfig.adminEmails in lib/app/config.dart
-      return signedIn() && request.auth.token.email in ['admin@tawsila.app'];
-    }
-
     function isAdmin() {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
@@ -24,10 +19,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
 
+      // Everyone signs up as a customer. The first admin is set by hand in the
+      // Firebase console, so no one can become an admin by picking an email.
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.email == request.auth.token.email.lower()
-        && (request.resource.data.role == 'customer'
-            || (request.resource.data.role == 'admin' && isAdminEmail()));
+        && request.resource.data.role == 'customer';
 
       // Users edit their own profile but can never change their role or email.
       allow update: if signedIn() && (
@@ -67,6 +63,24 @@ service cloud.firestore {
 
     // ---------- Orders ----------
     match /orders/{orderId} {
+      // The discount must come from a real voucher that applies to this order.
+      // Same rules as Voucher.discountFor in lib/models/voucher.dart.
+      function validDiscount(d) {
+        return d.discount == 0
+          || (d.voucherCode is string && d.voucherCode.size() > 0
+              && voucherAllows(get(/databases/$(database)/documents/vouchers/$(d.voucherCode)).data, d));
+      }
+
+      function voucherAllows(v, d) {
+        return v.get('active', true) == true
+          && (v.get('expiresAt', null) == null || request.time <= v.expiresAt)
+          && d.subtotal >= v.get('minOrder', 0)
+          && d.discount <= d.subtotal * v.percent / 100 + 0.01
+          && (v.get('maxDiscount', 0) == 0 || d.discount <= v.maxDiscount + 0.01);
+      }
+
+      // Item prices and delivery fees are still sent by the app: rules cannot
+      // loop over the order lines. Checking them needs a Cloud Function.
       function validNewOrder() {
         let d = request.resource.data;
         return d.userId == request.auth.uid
@@ -74,8 +88,9 @@ service cloud.firestore {
           && d.lines is list && d.lines.size() > 0 && d.lines.size() <= 50
           && d.subtotal is number && d.subtotal > 0
           && d.deliveryFee is number && d.deliveryFee >= 0
-          && d.serviceFee is number && d.serviceFee >= 0
+          && d.serviceFee == 5 // keep in sync with AppConfig.serviceFee
           && d.discount is number && d.discount >= 0 && d.discount <= d.subtotal
+          && validDiscount(d)
           && d.total is number
           && math.abs(d.total - (d.subtotal + d.deliveryFee + d.serviceFee - d.discount)) < 0.01
           && d.mode in ['delivery', 'takeaway', 'dine_in']

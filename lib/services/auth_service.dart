@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
-import '../app/config.dart';
 import '../models/app_user.dart';
 
 /// Owns the signed-in user and their Firestore profile (`users/{uid}`).
@@ -116,7 +115,8 @@ class AuthService extends ChangeNotifier {
       'firstName': firstName.trim(),
       'lastName': lastName.trim(),
       'phone': '',
-      'role': AppConfig.isAdminEmail(email) ? UserRole.admin : UserRole.customer,
+      // Admins are promoted in the Firebase console, never by the app.
+      'role': UserRole.customer,
       'street': '',
       'area': '',
       'city': '',
